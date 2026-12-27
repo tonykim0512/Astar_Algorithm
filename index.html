@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A* 경로 탐색 시뮬레이터</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 14px;
+      background: #F2F4F6;
+      color: #191F28;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .toss-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 16px 20px;
+      border: 1px solid #E5E8EB;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+      margin-bottom: 12px;
+    }
+    .toss-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0 0 4px 0;
+    }
+    .toss-sub {
+      font-size: 13px;
+      color: #6B7684;
+      margin: 0;
+    }
+    .toss-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: #4E5968;
+      margin-top: 12px;
+    }
+    .toss-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: middle;
+      border: 1px solid #D1D6DB;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #333D4B;
+      margin-bottom: 6px;
+    }
+    .ctrl input[type="range"] {
+      width: 100%;
+      accent-color: #3182F6;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #E8F3FF;
+      color: #3182F6;
+      transition: background 0.15s;
+    }
+    button:hover:not(:disabled) { background: #D6E9FF; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.primary { background: #3182F6; color: #FFFFFF; }
+    button.primary:hover:not(:disabled) { background: #1B64DA; }
+    button.neutral { background: #F2F4F6; color: #333D4B; }
+    button.neutral:hover:not(:disabled) { background: #E5E8EB; }
+    .chk-label {
+      margin-left: auto;
+      font-size: 12.5px;
+      color: #4E5968;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .step-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #4E5968;
+    }
+    .step-row input[type="range"] {
+      flex: 1;
+      accent-color: #3182F6;
+    }
+    .toss-badge {
+      display: inline-block;
+      background: #E8F3FF;
+      color: #3182F6;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-right: 8px;
+    }
+    .status-text {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #191F28;
+    }
+    .toss-grid-wrap {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 18px;
+      border: 1px solid #E5E8EB;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: auto;
+    }
+    .toss-grid {
+      display: grid;
+      gap: 4px;
+    }
+    .toss-tile {
+      position: relative;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.06s;
+    }
+    .toss-tile:hover {
+      transform: scale(1.06);
+      z-index: 4;
+    }
+    .t-0 { background: #333D4B; color: #8B95A1; }
+    .t-1 { background: #FFFFFF; color: #333D4B; border: 1px solid #E5E8EB; }
+    .t-2 { background: #FFF1DC; color: #7A4F22; border: 1px solid #EBD3AE; }
+    .t-3 { background: #DFC8B8; color: #4E342E; border: 1px solid #CBB2A0; }
+
+    .is-visited { border: 2px solid #90C2FF; }
+    .t-1.is-visited { background: #F4F9FF; }
+    .is-open { border: 2px solid #F59E0B; }
+    .is-current {
+      background: #E8F3FF !important;
+      border: 2.5px solid #3182F6 !important;
+      color: #1B64DA !important;
+    }
+    .is-path {
+      background: #3182F6 !important;
+      border: 2px solid #3182F6 !important;
+      color: #FFFFFF !important;
+    }
+    .is-start:not(.is-path) {
+      background: #E6F7F0;
+      border: 2.5px solid #03B26C;
+      color: #028752;
+    }
+    .is-finish:not(.is-path) {
+      background: #FDECEE;
+      border: 2.5px solid #F04452;
+      color: #C92A37;
+    }
+    .f-num { font-weight: 800; line-height: 1.05; }
+    .gh-num { opacity: 0.78; line-height: 1.05; margin-top: 1px; }
+    .tile-tag {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 8px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .tag-start { color: #03B26C; }
+    .tag-finish { color: #F04452; }
+    .tag-path { color: #FFFFFF; }
+    .hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #8B95A1;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="toss-card">
+      <div class="toss-title">A* 경로 탐색 시뮬레이터</div>
+      <p class="toss-sub">지형별 이동 비용을 반영해 최단 경로를 찾는 과정을 지연 없이 한 단계씩 넘겨보세요.</p>
+      <div class="toss-legend">
+        <span><i class="toss-dot" style="background:#333D4B;border-color:#333D4B;"></i>벽</span>
+        <span><i class="toss-dot" style="background:#FFFFFF;"></i>아스팔트 (비용 1)</span>
+        <span><i class="toss-dot" style="background:#FFF1DC;border-color:#E8CEAA;"></i>흙길 (비용 3)</span>
+        <span><i class="toss-dot" style="background:#DFC8B8;border-color:#C7AE9B;"></i>진흙길 (비용 5)</span>
+        <span><i class="toss-dot" style="background:#FFFFFF;border:2px solid #F59E0B;"></i>대기열</span>
+        <span><i class="toss-dot" style="background:#F4F9FF;border:2px solid #90C2FF;"></i>방문</span>
+        <span><i class="toss-dot" style="background:#3182F6;border-color:#3182F6;"></i>최단 경로</span>
+      </div>
+    </div>
+
+    <div class="toss-card">
+      <div class="controls">
+        <div class="ctrl">
+          <label>맵 크기 <span id="sizeVal">10 × 10</span></label>
+          <input type="range" id="sizeSlider" min="5" max="18" value="10" />
+        </div>
+        <div class="ctrl">
+          <label>벽 비율 <span id="wallVal">20%</span></label>
+          <input type="range" id="wallSlider" min="0" max="40" step="5" value="20" />
+        </div>
+        <div class="ctrl">
+          <label>아스팔트 (비용 1) <span id="asphaltVal">35%</span></label>
+          <input type="range" id="asphaltSlider" min="0" max="100" step="5" value="35" />
+        </div>
+        <div class="ctrl">
+          <label>흙길 (비용 3) <span id="dirtVal">30%</span></label>
+          <input type="range" id="dirtSlider" min="0" max="100" step="5" value="30" />
+        </div>
+      </div>
+
+      <div id="mudText" style="font-size:12.5px; color:#6B7684; margin-bottom:12px;"></div>
+
+      <div class="btn-row">
+        <button id="genBtn" class="primary">새 맵 생성</button>
+        <button id="firstBtn" class="neutral">처음으로</button>
+        <button id="prevBtn" class="neutral">◀ 이전</button>
+        <button id="nextBtn">다음 ▶</button>
+        <button id="lastBtn" class="neutral">결과 보기</button>
+        <label class="chk-label">
+          <input type="checkbox" id="showGH" checked />
+          g+h 함께 표시
+        </label>
+      </div>
+
+      <div class="step-row">
+        <span>탐색 단계</span>
+        <input type="range" id="stepSlider" min="1" max="1" value="1" />
+        <span id="stepRatio">1 / 1</span>
+      </div>
+    </div>
+
+    <div class="toss-card" id="statusCard" style="padding:12px 16px;"></div>
+
+    <div class="toss-grid-wrap">
+      <div id="grid" class="toss-grid"></div>
+      <div class="hint" id="hoverInfo">칸에 마우스를 올리면 f/g/h 값을, 클릭하면 지형을 바꿀 수 있습니다.</div>
+    </div>
+  </div>
+
+  <script>
+    const WALL = 0, ASPHALT = 1, DIRT = 2, MUD = 3;
+    const COST = { 1: 1, 2: 3, 3: 5 };
+    const NAME = { 0: "벽", 1: "아스팔트(비용 1)", 2: "흙길(비용 3)", 3: "진흙길(비용 5)" };
+    const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+    const sizeSlider = document.getElementById("sizeSlider");
+    const wallSlider = document.getElementById("wallSlider");
+    const asphaltSlider = document.getElementById("asphaltSlider");
+    const dirtSlider = document.getElementById("dirtSlider");
+    const stepSlider = document.getElementById("stepSlider");
+    const showGH = document.getElementById("showGH");
+
+    const sizeVal = document.getElementById("sizeVal");
+    const wallVal = document.getElementById("wallVal");
+    const asphaltVal = document.getElementById("asphaltVal");
+    const dirtVal = document.getElementById("dirtVal");
+    const mudText = document.getElementById("mudText");
+    const stepRatio = document.getElementById("stepRatio");
+    const statusCard = document.getElementById("statusCard");
+    const gridEl = document.getElementById("grid");
+    const hoverInfo = document.getElementById("hoverInfo");
+
+    const firstBtn = document.getElementById("firstBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const lastBtn = document.getElementById("lastBtn");
+
+    let mapSize = 10;
+    let grid = [];
+    let frames = [];
+    let totalCost = null;
+    let finalPath = null;
+
+    const key = (r, c) => r + "," + c;
+    const heuristic = (r1, c1, r2, c2) => Math.abs(r1 - r2) + Math.abs(c1 - c2);
+
+    function updateLabels() {
+      const s = Number(sizeSlider.value);
+      const w = Number(wallSlider.value);
+      const a = Number(asphaltSlider.value);
+      const d = Number(dirtSlider.value);
+      const total = w + a + d;
+
+      sizeVal.textContent = `${s} × ${s}`;
+      wallVal.textContent = `${w}%`;
+      asphaltVal.textContent = `${a}%`;
+      dirtVal.textContent = `${d}%`;
+
+      if (total > 100) {
+        mudText.innerHTML = `진흙길(비용 5): <b>0%</b> (합계 ${total}% → 비율 자동 보정)`;
+      } else {
+        mudText.innerHTML = `진흙길(비용 5): <b>${100 - total}%</b> 자동 배정`;
+      }
+    }
+
+    function generateMap() {
+      mapSize = Number(sizeSlider.value);
+      const w = Number(wallSlider.value);
+      const a = Number(asphaltSlider.value);
+      const d = Number(dirtSlider.value);
+      const total = w + a + d;
+
+      const wP = total > 100 ? w / total : w / 100;
+      const aP = total > 100 ? a / total : a / 100;
+      const dP = total > 100 ? d / total : d / 100;
+
+      const n = mapSize + 2;
+      grid = [];
+      for (let r = 0; r < n; r++) {
+        const row = [];
+        for (let c = 0; c < n; c++) {
+          if (r === 0 || c === 0 || r === n - 1 || c === n - 1) {
+            row.push(WALL);
+          } else {
+            const p = Math.random();
+            if (p < wP) row.push(WALL);
+            else if (p < wP + aP) row.push(ASPHALT);
+            else if (p < wP + aP + dP) row.push(DIRT);
+            else row.push(MUD);
+          }
+        }
+        grid.push(row);
+      }
+      grid[1][1] = ASPHALT;
+      grid[mapSize][mapSize] = ASPHALT;
+      recompute();
+    }
+
+    function runAStar() {
+      const sR = 1, sC = 1, fR = mapSize, fC = mapSize;
+      const sKey = key(sR, sC);
+      const sH = heuristic(sR, sC, fR, fC);
+
+      const openList = [{ f: sH, g: 0, h: sH, r: sR, c: sC }];
+      const gScore = { [sKey]: 0 };
+      const hScore = { [sKey]: sH };
+      const fScore = { [sKey]: sH };
+      const cameFrom = {};
+      const visited = new Set();
+      const openKeys = new Set([sKey]);
+      const recorded = [];
+      let step = 0;
+
+      while (openList.length > 0) {
+        openList.sort((x, y) => x.f - y.f || x.g - y.g || x.r - y.r || x.c - y.c);
+        const cur = openList.shift();
+        const cKey = key(cur.r, cur.c);
+        if (visited.has(cKey)) continue;
+
+        step++;
+        visited.add(cKey);
+        openKeys.delete(cKey);
+
+        let path = null;
+        if (cur.r === fR && cur.c === fC) {
+          path = [];
+          let t = cKey;
+          while (t !== undefined) {
+            const [pr, pc] = t.split(",").map(Number);
+            path.push([pr, pc]);
+            t = cameFrom[t];
+          }
+          path.reverse();
+          recorded.push({
+            step, current: [cur.r, cur.c], f: cur.f, g: cur.g, h: cur.h,
+            visited: new Set(visited), openKeys: new Set(openKeys),
+            fScore: { ...fScore }, gScore: { ...gScore }, hScore: { ...hScore }, path
+          });
+          return { frames: recorded, path, cost: gScore[cKey] };
+        }
+
+        for (const [dr, dc] of DIRS) {
+          const nr = cur.r + dr, nc = cur.c + dc;
+          const terrain = grid[nr][nc];
+          if (terrain === WALL) continue;
+          const nKey = key(nr, nc);
+          const tg = cur.g + COST[terrain];
+
+          if (gScore[nKey] === undefined || tg < gScore[nKey]) {
+            cameFrom[nKey] = cKey;
+            const h = heuristic(nr, nc, fR, fC);
+            const f = tg + h;
+            gScore[nKey] = tg;
+            hScore[nKey] = h;
+            fScore[nKey] = f;
+            openList.push({ f, g: tg, h, r: nr, c: nc });
+            openKeys.add(nKey);
+          }
+        }
+
+        recorded.push({
+          step, current: [cur.r, cur.c], f: cur.f, g: cur.g, h: cur.h,
+          visited: new Set(visited), openKeys: new Set(openKeys),
+          fScore: { ...fScore }, gScore: { ...gScore }, hScore: { ...hScore }, path: null
+        });
+      }
+      return { frames: recorded, path: null, cost: null };
+    }
+
+    function recompute() {
+      const res = runAStar();
+      frames = res.frames;
+      finalPath = res.path;
+      totalCost = res.cost;
+      stepSlider.min = 1;
+      stepSlider.max = Math.max(1, frames.length);
+      stepSlider.value = 1;
+      render();
+    }
+
+    function render() {
+      const idx = Number(stepSlider.value) - 1;
+      const frame = frames[idx];
+      const total = frames.length;
+      stepRatio.textContent = `${total ? idx + 1 : 0} / ${total}`;
+
+      firstBtn.disabled = idx <= 0;
+      prevBtn.disabled = idx <= 0;
+      nextBtn.disabled = idx >= total - 1;
+      lastBtn.disabled = idx >= total - 1;
+
+      if (!frame) {
+        statusCard.innerHTML = `<span class="toss-badge" style="background:#FDECEE;color:#C92A37;">오류</span><span class="status-text">탐색 가능한 경로가 없습니다.</span>`;
+        gridEl.innerHTML = "";
+        return;
+      }
+
+      if (frame.path) {
+        statusCard.innerHTML = `<span class="toss-badge" style="background:#E6F7F0;color:#028752;">도착 완료</span><span class="status-text">총 ${total}단계 · 총 이동 비용 ${totalCost} · ${frame.path.length - 1}칸 이동</span>`;
+      } else if (frame.step === total && !finalPath) {
+        statusCard.innerHTML = `<span class="toss-badge" style="background:#FDECEE;color:#C92A37;">도달 불가</span><span class="status-text">총 ${total}단계 탐색 종료 · 새 맵을 생성해 보세요.</span>`;
+      } else {
+        statusCard.innerHTML = `<span class="toss-badge">Step ${frame.step} / ${total}</span><span class="status-text">현재 (${frame.current[0]}, ${frame.current[1]}) · f = <b>${frame.f}</b> (g=${frame.g} + h=${frame.h})</span>`;
+      }
+
+      const n = mapSize + 2;
+      let cellPx = Math.floor(560 / n);
+      if (cellPx > 46) cellPx = 46;
+      if (cellPx < 24) cellPx = 24;
+      const fPx = Math.max(10, Math.floor(cellPx * 0.34));
+      const ghPx = Math.max(8, Math.floor(cellPx * 0.21));
+      const useGH = showGH.checked && cellPx >= 30;
+
+      const pathSet = new Set();
+      if (frame.path) frame.path.forEach(([pr, pc]) => pathSet.add(key(pr, pc)));
+
+      gridEl.style.gridTemplateColumns = `repeat(${n}, ${cellPx}px)`;
+      gridEl.innerHTML = "";
+
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const k = key(r, c);
+          const terrain = grid[r][c];
+          const isStart = r === 1 && c === 1;
+          const isFinish = r === mapSize && c === mapSize;
+          const isBorder = r === 0 || c === 0 || r === n - 1 || c === n - 1;
+
+          const tile = document.createElement("div");
+          tile.className = `toss-tile t-${terrain}`;
+          tile.style.width = `${cellPx}px`;
+          tile.style.height = `${cellPx}px`;
+
+          if (frame.visited.has(k)) tile.classList.add("is-visited");
+          if (frame.openKeys.has(k)) tile.classList.add("is-open");
+          if (frame.current[0] === r && frame.current[1] === c) tile.classList.add("is-current");
+          if (pathSet.has(k)) tile.classList.add("is-path");
+          if (isStart) tile.classList.add("is-start");
+          if (isFinish) tile.classList.add("is-finish");
+
+          if (isStart) {
+            const tag = document.createElement("span");
+            tag.className = `tile-tag ${pathSet.has(k) ? "tag-path" : "tag-start"}`;
+            tag.textContent = "S";
+            tile.appendChild(tag);
+          } else if (isFinish) {
+            const tag = document.createElement("span");
+            tag.className = `tile-tag ${pathSet.has(k) ? "tag-path" : "tag-finish"}`;
+            tag.textContent = "E";
+            tile.appendChild(tag);
+          }
+
+          if (frame.fScore[k] !== undefined) {
+            const fEl = document.createElement("div");
+            fEl.className = "f-num";
+            fEl.style.fontSize = `${fPx}px`;
+            fEl.textContent = frame.fScore[k];
+            tile.appendChild(fEl);
+            if (useGH) {
+              const ghEl = document.createElement("div");
+              ghEl.className = "gh-num";
+              ghEl.style.fontSize = `${ghPx}px`;
+              ghEl.textContent = `${frame.gScore[k]}+${frame.hScore[k]}`;
+              tile.appendChild(ghEl);
+            }
+          }
+
+          tile.addEventListener("mouseenter", () => {
+            let txt = `(${r}, ${c}) · ${NAME[terrain]}`;
+            if (frame.fScore[k] !== undefined) {
+              txt += ` · f=${frame.fScore[k]} (g=${frame.gScore[k]}, h=${frame.hScore[k]})`;
+            }
+            hoverInfo.textContent = txt;
+          });
+
+          tile.addEventListener("click", () => {
+            if (isBorder || isStart || isFinish) return;
+            grid[r][c] = (grid[r][c] + 1) % 4;
+            recompute();
+          });
+
+          gridEl.appendChild(tile);
+        }
+      }
+    }
+
+    sizeSlider.addEventListener("input", updateLabels);
+    wallSlider.addEventListener("input", updateLabels);
+    asphaltSlider.addEventListener("input", updateLabels);
+    dirtSlider.addEventListener("input", updateLabels);
+    stepSlider.addEventListener("input", render);
+    showGH.addEventListener("change", render);
+
+    document.getElementById("genBtn").addEventListener("click", generateMap);
+    firstBtn.addEventListener("click", () => { stepSlider.value = 1; render(); });
+    prevBtn.addEventListener("click", () => { if (Number(stepSlider.value) > 1) { stepSlider.value--; render(); } });
+    nextBtn.addEventListener("click", () => { if (Number(stepSlider.value) < frames.length) { stepSlider.value++; render(); } });
+    lastBtn.addEventListener("click", () => { stepSlider.value = frames.length; render(); });
+
+    updateLabels();
+    generateMap();
+  </script>
+</body>
+</html>
